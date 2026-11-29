@@ -181,6 +181,7 @@ export function intensiveWritePath() {
     
     if (location) {
       locationIds.push(location.id);
+      currentVersion += 1;
       writeOperations.add(1);
     } else {
       transactionSuccess = false;
@@ -256,7 +257,7 @@ export function intensiveWritePath() {
   for (const locationId of locationsToDelete) {
     const deleted = deleteLocation(locationId);
     
-    if (deleted) {
+    if (deleted !== false) {
       writeOperations.add(1);
     } else {
       transactionSuccess = false;
@@ -290,7 +291,7 @@ export function intensiveWritePath() {
   if (Math.random() < 0.5) {
     const deleted = deleteTravelPlan(planId);
     
-    if (deleted) {
+    if (deleted !== false) {
       writeOperations.add(1);
     } else {
       transactionSuccess = false;

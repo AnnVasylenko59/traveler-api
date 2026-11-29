@@ -1,123 +1,104 @@
-name: traveler_api_stack
+name: traveler_sharded_stack
+
+x-postgres-common: &postgres-common
+  image: postgres:16-alpine
+  restart: unless-stopped
+  command:
+    - "postgres"
+    - "-c"
+    - "listen_addresses=*"
+    - "-c"
+    - "wal_level=logical"
+    - "-c"
+    - "max_wal_senders=10"
+    - "-c"
+    - "max_replication_slots=10"
+    - "-c"
+    - "max_connections=150"
+  networks:
+    - traveler_network
 
 services:
-  # Primary (Master Database)
-  postgres:
-    image: postgres:16-alpine
-    container_name: traveler_db
-    restart: unless-stopped
-    command:
-      - "postgres"
-      - "-c"
-      - "listen_addresses=*"
-      - "-c"
-      - "wal_level=replica"
-      - "-c"
-      - "max_wal_senders=10"
-      - "-c"
-      - "max_replication_slots=10"
-      - "-c"
-      - "hot_standby=on"
+  postgres_00:
+    <<: *postgres-common
+    container_name: traveler_pg_00
     environment:
-      POSTGRES_DB: ${DB_NAME_PROD:-traveler_prod}
       POSTGRES_USER: ${DB_USER:-travel_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-travel_secret_pass}
-      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+      POSTGRES_DB: postgres
+      SHARD_DBS: "db_0 db_1 db_2 db_3"
+    ports:
+      - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
-    networks:
-      - traveler_network
+      - pg_00_data:/var/lib/postgresql/data
+      - ./init_db.sql:/init_db.sql:ro
+      - ./init_shards.sh:/docker-entrypoint-initdb.d/init_shards.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d ${DB_NAME_PROD:-traveler_prod}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # Standby Replica 1
-  postgres_sub_1:
-    image: postgres:16-alpine
-    container_name: traveler_replica_1
-    restart: unless-stopped
-    entrypoint: >
-      sh -c "
-      rm -rf /var/lib/postgresql/data/* &&
-      until PGPASSWORD=${DB_PASSWORD:-travel_secret_pass} su-exec postgres pg_basebackup -h postgres -p 5432 -U ${DB_USER:-travel_user} -D /var/lib/postgresql/data -Fp -Xs -R; do
-        echo 'Waiting for primary...';
-        sleep 2;
-      done &&
-      chmod 700 /var/lib/postgresql/data &&
-      exec su-exec postgres postgres -c hot_standby=on
-      "
-    environment:
-      POSTGRES_DB: ${DB_NAME_PROD:-traveler_prod}
-      POSTGRES_USER: ${DB_USER:-travel_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-travel_secret_pass}
-    volumes:
-      - postgres_replica1_data:/var/lib/postgresql/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - traveler_network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d ${DB_NAME_PROD:-traveler_prod}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d db_0"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # Standby Replica 2
-  postgres_sub_2:
-    image: postgres:16-alpine
-    container_name: traveler_replica_2
-    restart: unless-stopped
-    entrypoint: >
-      sh -c "
-      rm -rf /var/lib/postgresql/data/* &&
-      until PGPASSWORD=${DB_PASSWORD:-travel_secret_pass} su-exec postgres pg_basebackup -h postgres -p 5432 -U ${DB_USER:-travel_user} -D /var/lib/postgresql/data -Fp -Xs -R; do
-        echo 'Waiting for primary...';
-        sleep 2;
-      done &&
-      chmod 700 /var/lib/postgresql/data &&
-      exec su-exec postgres postgres -c hot_standby=on
-      "
+  postgres_01:
+    <<: *postgres-common
+    container_name: traveler_pg_01
     environment:
-      POSTGRES_DB: ${DB_NAME_PROD:-traveler_prod}
       POSTGRES_USER: ${DB_USER:-travel_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-travel_secret_pass}
+      POSTGRES_DB: postgres
+      SHARD_DBS: "db_4 db_5 db_6 db_7"
+    ports:
+      - "5433:5432"
     volumes:
-      - postgres_replica2_data:/var/lib/postgresql/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - traveler_network
+      - pg_01_data:/var/lib/postgresql/data
+      - ./init_db.sql:/init_db.sql:ro
+      - ./init_shards.sh:/docker-entrypoint-initdb.d/init_shards.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d ${DB_NAME_PROD:-traveler_prod}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d db_4"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # PgCat Connection Pooler & Read/Write Splitter
-  pgcat:
-    image: ghcr.io/postgresml/pgcat:latest
-    container_name: traveler_pgcat
-    restart: unless-stopped
+  postgres_02:
+    <<: *postgres-common
+    container_name: traveler_pg_02
+    environment:
+      POSTGRES_USER: ${DB_USER:-travel_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-travel_secret_pass}
+      POSTGRES_DB: postgres
+      SHARD_DBS: "db_8 db_9 db_a db_b"
+    ports:
+      - "5434:5432"
     volumes:
-      - ./pgcat.toml:/etc/pgcat/pgcat.toml:ro
-    command: ["pgcat", "/etc/pgcat/pgcat.toml"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      postgres_sub_1:
-        condition: service_healthy
-      postgres_sub_2:
-        condition: service_healthy
-    networks:
-      - traveler_network
+      - pg_02_data:/var/lib/postgresql/data
+      - ./init_db.sql:/init_db.sql:ro
+      - ./init_shards.sh:/docker-entrypoint-initdb.d/init_shards.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d db_8"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  # FastAPI Web Application
-# FastAPI Web Application
+  postgres_03:
+    <<: *postgres-common
+    container_name: traveler_pg_03
+    environment:
+      POSTGRES_USER: ${DB_USER:-travel_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-travel_secret_pass}
+      POSTGRES_DB: postgres
+      SHARD_DBS: "db_c db_d db_e db_f"
+    ports:
+      - "5435:5432"
+    volumes:
+      - pg_03_data:/var/lib/postgresql/data
+      - ./init_db.sql:/init_db.sql:ro
+      - ./init_shards.sh:/docker-entrypoint-initdb.d/init_shards.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-travel_user} -d db_c"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   web:
     build:
       context: .
@@ -127,13 +108,21 @@ services:
     restart: unless-stopped
     environment:
       APP_PORT: ${APP_PORT:-8000}
-      DATABASE_URL: postgresql://${DB_USER:-travel_user}:${DB_PASSWORD:-travel_secret_pass}@pgcat:6432/${DB_NAME_PROD:-traveler_prod}
+      MAPPING_FILE: /app/mapping.json
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./mapping.json:/app/mapping.json
     ports:
       - "8000:8000"
     depends_on:
-      pgcat:
-        condition: service_started
+      postgres_00:
+        condition: service_healthy
+      postgres_01:
+        condition: service_healthy
+      postgres_02:
+        condition: service_healthy
+      postgres_03:
+        condition: service_healthy
     networks:
       - traveler_network
 
@@ -142,6 +131,7 @@ networks:
     driver: bridge
 
 volumes:
-  postgres_data:
-  postgres_replica1_data:
-  postgres_replica2_data:
+  pg_00_data:
+  pg_01_data:
+  pg_02_data:
+  pg_03_data:

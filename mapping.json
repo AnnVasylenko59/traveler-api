@@ -1,0 +1,130 @@
+{
+  "0": {
+    "host": "postgres_01",
+    "port": 5432,
+    "host_port": 5433,
+    "dbname": "db_0",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "1": {
+    "host": "postgres_00",
+    "port": 5432,
+    "host_port": 5432,
+    "dbname": "db_1",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "2": {
+    "host": "postgres_00",
+    "port": 5432,
+    "host_port": 5432,
+    "dbname": "db_2",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "3": {
+    "host": "postgres_00",
+    "port": 5432,
+    "host_port": 5432,
+    "dbname": "db_3",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "4": {
+    "host": "postgres_01",
+    "port": 5432,
+    "host_port": 5433,
+    "dbname": "db_4",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "5": {
+    "host": "postgres_01",
+    "port": 5432,
+    "host_port": 5433,
+    "dbname": "db_5",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "6": {
+    "host": "postgres_01",
+    "port": 5432,
+    "host_port": 5433,
+    "dbname": "db_6",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "7": {
+    "host": "postgres_01",
+    "port": 5432,
+    "host_port": 5433,
+    "dbname": "db_7",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "8": {
+    "host": "postgres_02",
+    "port": 5432,
+    "host_port": 5434,
+    "dbname": "db_8",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "9": {
+    "host": "postgres_02",
+    "port": 5432,
+    "host_port": 5434,
+    "dbname": "db_9",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "a": {
+    "host": "postgres_02",
+    "port": 5432,
+    "host_port": 5434,
+    "dbname": "db_a",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "b": {
+    "host": "postgres_02",
+    "port": 5432,
+    "host_port": 5434,
+    "dbname": "db_b",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "c": {
+    "host": "postgres_03",
+    "port": 5432,
+    "host_port": 5435,
+    "dbname": "db_c",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "d": {
+    "host": "postgres_03",
+    "port": 5432,
+    "host_port": 5435,
+    "dbname": "db_d",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "e": {
+    "host": "postgres_03",
+    "port": 5432,
+    "host_port": 5435,
+    "dbname": "db_e",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  },
+  "f": {
+    "host": "postgres_03",
+    "port": 5432,
+    "host_port": 5435,
+    "dbname": "db_f",
+    "user": "travel_user",
+    "password": "travel_secret_pass"
+  }
+}

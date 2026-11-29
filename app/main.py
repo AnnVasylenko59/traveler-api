@@ -1,10 +1,10 @@
-from fastapi import FastAPI, HTTPException
+﻿from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 
-from app.database import create_pool, close_pool
+from app.database import create_pool, close_pool, reload_mapping_if_needed
 from app.routers import travel_plans, locations
 
 
@@ -17,11 +17,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Traveler API",
-    description="API для планування подорожей",
+    description="API для управління подорожами",
     lifespan=lifespan
 )
 
-# Підключення маршрутів
 app.include_router(travel_plans.router)
 app.include_router(locations.router)
 
@@ -45,7 +44,6 @@ async def validation_exception_handler(request, exc):
     )
 
 
-# Health Check для k6
 @app.get("/health")
 @app.get("/api/health")
 async def health_check():
@@ -53,3 +51,9 @@ async def health_check():
         "status": "healthy",
         "database": "connected"
     }
+
+
+@app.post("/internal/reload-mapping")
+async def reload_mapping(shard_key: str | None = None):
+    await reload_mapping_if_needed(shard_key)
+    return {"status": "reloaded", "shard_key": shard_key or "all"}

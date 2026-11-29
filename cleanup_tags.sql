@@ -1,0 +1,1 @@
+ALTER TABLE travel_plans DROP COLUMN IF EXISTS tags;
