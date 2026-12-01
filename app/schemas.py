@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator, field_validator
-from typing import Optional
+from typing import Any, Optional
 from datetime import date, datetime
 from uuid import UUID
 from decimal import Decimal
@@ -22,6 +22,7 @@ class TravelPlanBase(BaseModel):
         pattern=r'^[A-Z]{3}$'
     )
     is_public: bool = False
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator('title')
     @classmethod
@@ -92,6 +93,7 @@ class LocationBase(BaseModel):
     departure_date: Optional[datetime] = None
     budget: Optional[Decimal] = Field(None, ge=0, decimal_places=2)
     notes: Optional[str] = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode='after')
     def check_dates(self) -> 'LocationBase':
@@ -125,8 +127,9 @@ class LocationUpdate(BaseModel):
     departure_date: Optional[date] = None
     budget: Optional[Decimal] = None
     notes: Optional[str] = None
+    metadata: Optional[dict[str, Any]] = None
     visit_order: Optional[int] = None
-    plan_version: Optional[int] = None # Контроль версії батьківського плану для запобігання Lost Update
+    plan_version: Optional[int] = None
 
 
 class LocationResponse(LocationBase):

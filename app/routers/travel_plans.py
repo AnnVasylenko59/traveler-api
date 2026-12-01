@@ -1,8 +1,9 @@
 import asyncio
+import json
 from typing import List, Optional
 from uuid import UUID, uuid4
 import asyncpg
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 
 from app.schemas import (
@@ -24,6 +25,21 @@ router = APIRouter(
 )
 
 
+def _build_plan_metadata(plan: TravelPlanCreate | TravelPlanUpdate) -> str:
+    merged = {
+        k: v
+        for k, v in {
+            "description": plan.description,
+            "currency": plan.currency,
+            "is_public": plan.is_public,
+        }.items()
+        if v is not None
+    }
+    if plan.metadata:
+        merged.update(plan.metadata)
+    return json.dumps(merged, default=str)
+
+
 async def _run_on_shard(shard_key: str, fn):
     try:
         async with get_shard_connection(shard_key) as conn:
@@ -39,11 +55,12 @@ async def _run_on_shard(shard_key: str, fn):
 async def create_travel_plan(plan: TravelPlanCreate):
     plan_id = uuid4()
     shard_key = get_shard_key(plan_id)
+    metadata_json = _build_plan_metadata(plan)
 
     async def _insert(conn):
         query = """
-            INSERT INTO travel_plans (id, title, description, start_date, end_date, budget, currency, is_public)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            INSERT INTO travel_plans (id, title, description, start_date, end_date, budget, currency, is_public, metadata)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
             RETURNING *;
         """
         row = await conn.fetchrow(
@@ -56,6 +73,7 @@ async def create_travel_plan(plan: TravelPlanCreate):
             plan.budget,
             plan.currency,
             plan.is_public,
+            metadata_json,
         )
         return TravelPlanResponse.model_validate(dict(row))
 
@@ -83,6 +101,42 @@ async def get_travel_plans(
         all_rows = all_rows[:limit]
 
     return [TravelPlanResponse.model_validate(dict(row)) for row in all_rows]
+
+
+@router.get("/search", response_model=List[TravelPlanResponse])
+async def search_travel_plans_by_jsonb(
+    filter_json: str = Query(
+        default='{"is_public": true}',
+        description="JSONB-фільтр для пошуку за допомогою GIN-індексу (оператор @>)",
+    ),
+    limit: int = Query(default=20, ge=1, le=200),
+):
+    try:
+        parsed_filter = json.loads(filter_json)
+        if not isinstance(parsed_filter, dict):
+            raise ValueError("Filter must be a JSON object")
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid JSONB filter: {exc}",
+        )
+
+    serialized_filter = json.dumps(parsed_filter)
+
+    async def _search_shard(shard_key: str):
+        async def _query(conn):
+            return await conn.fetch(
+                "SELECT * FROM travel_plans WHERE metadata @> CAST($1 AS jsonb) ORDER BY created_at DESC LIMIT $2;",
+                serialized_filter,
+                limit,
+            )
+        return await _run_on_shard(shard_key, _query)
+
+    all_shard_keys = list("0123456789abcdef")
+    results = await asyncio.gather(*(_search_shard(k) for k in all_shard_keys))
+    all_rows = [row for shard_rows in results for row in shard_rows]
+    all_rows.sort(key=lambda r: r["created_at"], reverse=True)
+    return [TravelPlanResponse.model_validate(dict(row)) for row in all_rows[:limit]]
 
 
 @router.get("/{plan_id}")
@@ -116,13 +170,15 @@ async def get_travel_plan(plan_id: UUID):
 @router.put("/{plan_id}/", response_model=TravelPlanResponse)
 async def update_travel_plan(plan_id: UUID, plan: TravelPlanUpdate):
     shard_key = get_shard_key(plan_id)
+    metadata_json = _build_plan_metadata(plan)
 
     async def _update(conn):
         update_query = """
             UPDATE travel_plans
             SET title = $1, description = $2, start_date = $3, end_date = $4,
-                budget = $5, currency = $6, is_public = $7, version = version + 1
-            WHERE id = $8 AND version = $9
+                budget = $5, currency = $6, is_public = $7, metadata = $8::jsonb,
+                version = version + 1
+            WHERE id = $9 AND version = $10
             RETURNING *;
         """
         updated_row = await conn.fetchrow(
@@ -134,6 +190,7 @@ async def update_travel_plan(plan_id: UUID, plan: TravelPlanUpdate):
             plan.budget,
             plan.currency,
             plan.is_public,
+            metadata_json,
             plan_id,
             plan.version,
         )
