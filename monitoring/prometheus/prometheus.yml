@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "traveler_api"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["web:8000"]
+
+  - job_name: "postgres_shards"
+    static_configs:
+      - targets:
+          - "pg_exporter_00:9187"
+          - "pg_exporter_01:9187"
+          - "pg_exporter_02:9187"
+          - "pg_exporter_03:9187"

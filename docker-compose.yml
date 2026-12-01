@@ -99,6 +99,54 @@ services:
       timeout: 3s
       retries: 10
 
+  pg_exporter_00:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: traveler_pg_exporter_00
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${DB_USER:-travel_user}:${DB_PASSWORD:-travel_secret_pass}@postgres_00:5432/postgres?sslmode=disable"
+    depends_on:
+      postgres_00:
+        condition: service_healthy
+    networks:
+      - traveler_network
+
+  pg_exporter_01:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: traveler_pg_exporter_01
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${DB_USER:-travel_user}:${DB_PASSWORD:-travel_secret_pass}@postgres_01:5432/postgres?sslmode=disable"
+    depends_on:
+      postgres_01:
+        condition: service_healthy
+    networks:
+      - traveler_network
+
+  pg_exporter_02:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: traveler_pg_exporter_02
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${DB_USER:-travel_user}:${DB_PASSWORD:-travel_secret_pass}@postgres_02:5432/postgres?sslmode=disable"
+    depends_on:
+      postgres_02:
+        condition: service_healthy
+    networks:
+      - traveler_network
+
+  pg_exporter_03:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: traveler_pg_exporter_03
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${DB_USER:-travel_user}:${DB_PASSWORD:-travel_secret_pass}@postgres_03:5432/postgres?sslmode=disable"
+    depends_on:
+      postgres_03:
+        condition: service_healthy
+    networks:
+      - traveler_network
+
   web:
     build:
       context: .
@@ -126,6 +174,42 @@ services:
     networks:
       - traveler_network
 
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: traveler_prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+    ports:
+      - "9090:9090"
+    depends_on:
+      - web
+    networks:
+      - traveler_network
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: traveler_grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - traveler_network
+
 networks:
   traveler_network:
     driver: bridge
@@ -135,3 +219,5 @@ volumes:
   pg_01_data:
   pg_02_data:
   pg_03_data:
+  prometheus_data:
+  grafana_data:
