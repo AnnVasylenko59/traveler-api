@@ -3,11 +3,13 @@ import json
 import os
 import re
 import sys
+import time
 import types
 from contextlib import asynccontextmanager
 from uuid import UUID
 
 from dotenv import load_dotenv
+from prometheus_client import Counter, Histogram
 import psycopg
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -18,6 +20,19 @@ MAPPING_FILE = os.getenv("MAPPING_FILE", "mapping.json")
 REGISTRY_DSN = os.getenv(
     "REGISTRY_DSN",
     "postgresql://travel_user:travel_secret_pass@postgres_00:5432/postgres",
+)
+
+SHARD_REQUESTS_TOTAL = Counter(
+    "traveler_shard_requests_total",
+    "Total database requests routed to a specific shard",
+    ["shard_key", "dbname", "host"],
+)
+
+SHARD_QUERY_DURATION = Histogram(
+    "traveler_shard_query_duration_seconds",
+    "Duration of shard database operations in seconds",
+    ["shard_key", "host"],
+    buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0),
 )
 
 shard_pools: dict[str, AsyncConnectionPool] = {}
@@ -156,5 +171,16 @@ async def reload_mapping_if_needed(shard_key: str | None = None):
 @asynccontextmanager
 async def get_shard_connection(shard_key: str):
     pool = shard_pools[shard_key]
-    async with pool.connection() as conn:
-        yield CompatConnection(conn)
+    cfg = shard_configs.get(shard_key, {})
+    dbname = cfg.get("dbname", f"db_{shard_key}")
+    host = cfg.get("host", "unknown")
+
+    SHARD_REQUESTS_TOTAL.labels(shard_key=shard_key, dbname=dbname, host=host).inc()
+    start_time = time.perf_counter()
+    try:
+        async with pool.connection() as conn:
+            yield CompatConnection(conn)
+    finally:
+        SHARD_QUERY_DURATION.labels(shard_key=shard_key, host=host).observe(
+            time.perf_counter() - start_time
+        )

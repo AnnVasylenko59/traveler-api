@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.database import create_pool, close_pool, reload_mapping_if_needed
 from app.routers import travel_plans, locations
@@ -20,6 +21,11 @@ app = FastAPI(
     description="API для управління подорожами",
     lifespan=lifespan
 )
+
+Instrumentator(
+    should_group_status_codes=False,
+    excluded_handlers=["/metrics", "/health", "/api/health"],
+).instrument(app).expose(app, endpoint="/metrics", include_in_schema=True)
 
 app.include_router(travel_plans.router)
 app.include_router(locations.router)
